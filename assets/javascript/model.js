@@ -10,11 +10,29 @@
     projectId: "train-scheduler-ae466",
     storageBucket: "train-scheduler-ae466.appspot.com",
     // storageBucket: "",
-    messagingSenderId: "828140683131"
+    messagingSenderId: "828140683131",
+    appId: "1:828140683131:web:5cb6d47bf3fb03665887de"
   };
     firebase.initializeApp(config);
     
-    
+  // ============================================================
+// FIREBASE APP CHECK INITIALIZATION
+// ============================================================
+
+// PURPOSE: Help protect Firebase resources from unauthorized
+// clients and automated abuse.
+// PROVIDER: Google Fraud Defense (reCAPTCHA Enterprise).
+// CONTROL: Automatically refresh App Check tokens.
+// NOTE: Initialize before accessing the Realtime Database.
+
+var appCheck = firebase.appCheck();
+
+appCheck.activate(
+    new firebase.appCheck.ReCaptchaEnterpriseProvider(
+        "6LfnSFQuAAAAAJpeBa3gQc4T0kUEGx4sKrdt5-Lz"
+    ),
+    true
+);  
    
 
 // ============================================================
