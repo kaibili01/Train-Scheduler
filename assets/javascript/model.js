@@ -15,122 +15,171 @@
     firebase.initializeApp(config);
     
     
-    var database = firebase.database();
-    
-    
-    // Form Variables to be passed between objects
-    var trainNumber;
-    var trainLine;
-    var trainDestination;
-    var trainDeparture;
-    var nextTrain;
-    var minutesAway;
-    var trainFrequency;
-    var trainTiming;
-    var trainPlatform;
-    // var buttonDelete;
-    // var trainKey;
-    var currentTime = moment();
-    // console.log('CURRENT TIME: ' + moment().format('MMMM Do YYYY, h:mm:ss a'));
-    console.log('CURRENT TIME: ' + moment().format());
-    
-    
-        // model object with functions for pulling/pushing new data to the database
-    
-    
-    var model = {
-    
-    
-        pushNewTrain: () => {
-    
-    
-    
-    
-            database.ref().push({
-    
-    
-                trainDeparture: trainDeparture,
-                trainDestination: trainDestination,
-                trainFrequency: trainFrequency,
-                trainLine: trainLine,
-                trainNumber: trainNumber,
-                trainPlatform: trainPlatform,
-                // buttonDelete: buttonDelete,
-                dateAdded: firebase.database.ServerValue.TIMESTAMP
-    
-    
-            });
-    
-    
-            model.pullChildFromDatabase();
-    
-    
-        },
-    
-    
-        pullChildFromDatabase: () => {
-    
-    
-            var filter = database.ref().orderByChild("dateAdded").limitToLast(1)
-    
-    
-            filter.once("child_added", function(childSnapshot) {
-    
-    
-                trainNumber = childSnapshot.val().trainNumber
-                trainLine = childSnapshot.val().trainLine
-                trainDestination = childSnapshot.val().trainDestination
-                trainDeparture = childSnapshot.val().trainDeparture
-                trainFrequency = childSnapshot.val().trainFrequency
-                trainPlatform = childSnapshot.val().trainPlatform
-                buttonDelete = buttonDelete.val().buttonDelete
-                // trainKey = childSnapshot.key().trainKey
-    
-                //console.log(trainNumber, trainLine, trainDestination, trainDeparture, trainFrequency, trainPlatform)
-    
-    
-                view.updateTrainScheduleTable();
-            });
-    
-    
-        },
-    
-    
-        initialDatabasePull: () => {
-    
-    
-            database.ref().on("value", function(snapshot) {
-                    var trains = snapshot.val();
-    
-    
-                    //console.log(trains);
-    
-    
-                    $('#train-schedule-body').empty();
-    
-    
-                    for (var index in trains){
-                        trainNumber = trains[index].trainNumber
-                        trainLine = trains[index].trainLine
-                        trainDestination = trains[index].trainDestination
-                        trainDeparture = trains[index].trainDeparture
-                        trainFrequency = trains[index].trainFrequency
-                        trainPlatform = trains[index].trainPlatform
-                        // trainKey = trains[index].trainKey
-    
-                        //console.log(trainNumber, trainLine, trainDestination, trainDeparture, trainFrequency, trainPlatform)
-                        controller.nextArrival();
-                        controller.minutesAway();
-                        view.updateTrainScheduleTable();
-                    };
-    
-    
-            }, function(errorObject) {
-                  console.log("Errors handled: " + errorObject.code);
-    
-    
-            });
+   
+
+// ============================================================
+// DATABASE INITIALIZATION
+// ============================================================
+
+// PURPOSE: Establish the Firebase Realtime Database reference.
+
+var database = firebase.database();
+
+
+// ============================================================
+// APPLICATION VARIABLES
+// ============================================================
+
+// PURPOSE: Preserve compatibility with the existing MVC objects.
+
+var trainNumber;
+var trainLine;
+var trainDestination;
+var trainDeparture;
+var nextTrain;
+var minutesAway;
+var trainFrequency;
+var trainTiming;
+var trainPlatform;
+var currentTime = moment();
+
+
+// ============================================================
+// MODEL OBJECT
+// ============================================================
+
+var model = {
+
+    // DATA: Local copy of Firebase train records.
+    cachedTrains: [],
+
+    // CONTROL: Prevent duplicate database listeners.
+    listenerInitialized: false,
+
+
+    // ========================================================
+    // ADD NEW TRAIN
+    // ========================================================
+
+    // PURPOSE: Submit a new train record to Firebase.
+    // BEHAVIOR: Return true on success or false on failure.
+    // NOTE: The existing real-time listener updates the table.
+
+    pushNewTrain: () => {
+
+        return database.ref().push({
+
+            trainDeparture: trainDeparture,
+            trainDestination: trainDestination,
+            trainFrequency: trainFrequency,
+            trainLine: trainLine,
+            trainNumber: trainNumber,
+            trainPlatform: trainPlatform,
+
+            dateAdded: firebase.database.ServerValue.TIMESTAMP
+
+        }).then(function () {
+
+            console.info("Train successfully added.");
+
+            return true;
+
+        }).catch(function (error) {
+
+            console.error("Unable to add train:", error.code);
+
+            return false;
+
+        });
+
+    },
+
+
+    // ========================================================
+    // INITIAL DATABASE CONNECTION
+    // ========================================================
+
+    // PURPOSE: Establish one persistent Firebase listener.
+    // CONTROL: Ignore repeated listener initialization.
+    // BEHAVIOR: Reuse cached records for scheduled refreshes.
+
+    initialDatabasePull: () => {
+
+        if (model.listenerInitialized) {
+
+            model.renderCachedTrains();
+
+            return;
+
         }
-    
-    
+
+        model.listenerInitialized = true;
+
+        database.ref().on("value", function (snapshot) {
+
+            model.cachedTrains = [];
+
+            // Retrieve each train record.
+            snapshot.forEach(function (childSnapshot) {
+
+                var train = childSnapshot.val();
+
+                // Ignore records that are not data objects.
+                if (train && typeof train === "object") {
+
+                    model.cachedTrains.push(train);
+
+                }
+
+            });
+
+            // Refresh the table after database changes.
+            model.renderCachedTrains();
+
+        }, function (errorObject) {
+
+            model.listenerInitialized = false;
+
+            console.error(
+                "Database read error:",
+                errorObject.code
+            );
+
+        });
+
+    },
+
+
+    // ========================================================
+    // RENDER CACHED TRAIN RECORDS
+    // ========================================================
+
+    // PURPOSE: Recalculate and display existing train records.
+    // BEHAVIOR: Does not establish additional Firebase listeners.
+    // CONTEXT: Retains compatibility with controller and view.
+
+    renderCachedTrains: () => {
+
+        $('#train-schedule-body').empty();
+
+        model.cachedTrains.forEach(function (train) {
+
+            trainNumber = train.trainNumber;
+            trainLine = train.trainLine;
+            trainDestination = train.trainDestination;
+            trainDeparture = train.trainDeparture;
+            trainFrequency = train.trainFrequency;
+            trainPlatform = train.trainPlatform;
+
+            // Recalculate train arrival information.
+            controller.nextArrival();
+            controller.minutesAway();
+
+            // Render the record safely through the view.
+            view.updateTrainScheduleTable();
+
+        });
+
     }
+
+};
