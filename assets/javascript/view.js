@@ -1,59 +1,104 @@
- // This is where most of the JS & jQuery will live
- // for the project that will manipulate our webpage
+
+// TRAIN SCHEDULER — VIEW
+// PURPOSE: Manage the user interface and safely render train data.
+// ARCHITECTURE: Model-View-Controller (MVC).
 
 
- // On Page Load
- $(document).ready(function(){
+// ============================================================
+// PAGE INITIALIZATION
+// ============================================================
 
+$(document).ready(function () {
 
-	controller.captureFormFields();
-	model.initialDatabasePull();
-	setInterval(function() {model.initialDatabasePull()}, 60000);
-	view.updateCurrentTime();
-	setInterval(function() {view.updateCurrentTime()}, 1000);
+    // Initialize form event handling.
+    controller.captureFormFields();
 
+    // Establish the database connection and retrieve records.
+    model.initialDatabasePull();
+
+    // NOTE: Existing refresh behavior temporarily retained.
+    // This will be revised during the model refactor.
+    setInterval(function () {
+        model.initialDatabasePull();
+    }, 60000);
+
+    // Initialize and refresh the live clock.
+    view.updateCurrentTime();
+
+    setInterval(function () {
+        view.updateCurrentTime();
+    }, 1000);
 
 });
 
 
-// view object
+// ============================================================
+// VIEW OBJECT
+// ============================================================
+
 var view = {
 
+    // PURPOSE: Safely render a train record in the schedule table.
+    // SECURITY: Use text() instead of HTML string concatenation.
+    // This prevents user-submitted HTML from being executed.
 
-	// function to update the Train Schedule Table
+    updateTrainScheduleTable: () => {
+
+        controller.convertFrequency();
+
+        // Create a new table row.
+        var row = $('<tr>');
+
+        // Convert database values to plain text.
+        var safeText = function (value) {
+            return value == null ? '' : String(value);
+        };
+
+        // Populate the existing seven table columns.
+        row.append(
+            $('<th>').attr('scope', 'row')
+                .text(safeText(trainNumber))
+        );
+
+        row.append(
+            $('<td>').text(safeText(trainLine))
+        );
+
+        row.append(
+            $('<td>').text(safeText(trainDestination))
+        );
+
+        row.append(
+            $('<td>').text(safeText(nextTrain))
+        );
+
+        row.append(
+            $('<td>').text(safeText(minutesAway))
+        );
+
+        row.append(
+            $('<td>').text(safeText(trainFrequency))
+        );
+
+        row.append(
+            $('<td>').text(safeText(trainPlatform))
+        );
+
+        // Append the completed row to the schedule table.
+        $('#train-schedule-body').append(row);
+
+    },
 
 
-	updateTrainScheduleTable: () => {
+    // PURPOSE: Display the current local date and time.
+    // BEHAVIOR: Refreshes once per second.
 
+    updateCurrentTime: () => {
 
-		controller.convertFrequency();
+        $('.currentTime').text(
+            moment().format("MMM Do YYYY, h:mm:ss a")
+        );
 
+    }
 
-		$('#train-schedule-body').append(
-			'<tr>'+
-				'<th scope="row">' + trainNumber + '</th>' +
-				'<td>' + trainLine + '</td>' +
-				'<td>' + trainDestination + '</td>' +
-				'<td>' + nextTrain + '</td>' +
-				'<td>' + minutesAway + '</td>' +
-				'<td>' + trainFrequency + '</td>' +
-				'<td>' + trainPlatform + '</td>' +
-				// '<td>' + `<button class='delete btn btn-danger' data='${snapshot.key}'>` + '</td>'+
-
-				
-				// '<button class="delete btn btn-danger" data='+ trainKey +'>x</button>'+ 
-				// '<button class="delete btn btn-danger" data='${snapshot.key}'>'
-				// `<button class='delete btn btn-danger' data='${snapshot.key}'>`+
-				
-				
-				'</tr>'
-			);
-	},
-	updateCurrentTime: () => {
-		// $('.currentTime').text(moment().format('MMMM Do YYYY, h:mm:ss a'));
-		// $('.currentTime').text(moment().format());
-		$('.currentTime').text(moment().format("MMM Do YYYY, h:mm:ss a"));
-		
-		
-	}
 };
